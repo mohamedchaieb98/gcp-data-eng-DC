@@ -82,22 +82,29 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure GCP credentials
-        env:
-          GCP_ADC_JSON: ${{ secrets.GCP_ADC_JSON }}
-        run: |
-          printf '%s' "$GCP_ADC_JSON" > "$RUNNER_TEMP/gcp.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
-          echo "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+
+      - name: Authenticate with GCP Service Account
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          create_credentials_file: true
+          export_environment_variables: true
+
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
           terraform_wrapper: false
+      - name: Verify GCP authentication
+        run: |
+          gcloud auth list
       - name: Terraform Init & Plan
         working-directory: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}
         run: |
           terraform init -input=false
-          terraform plan -input=false -no-color -out=tfplan -var="project_id=${{ vars.GCP_PROJECT_ID }}"
+          terraform plan -input=false -no-color -out=tfplan \
+            -var="project_id=${{ vars.GCP_PROJECT_ID }}"
+
       - name: Show the plan in the job summary
         working-directory: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}
         run: |
@@ -126,13 +133,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Configure GCP credentials
-        env:
-          GCP_ADC_JSON: ${{ secrets.GCP_ADC_JSON }}
-        run: |
-          printf '%s' "$GCP_ADC_JSON" > "$RUNNER_TEMP/gcp.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
-          echo "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+
+      - name: Authenticate with GCP Service Account
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          create_credentials_file: true
+          export_environment_variables: true
+
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
@@ -160,13 +169,14 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
-      - name: Configure GCP credentials
-        env:
-          GCP_ADC_JSON: ${{ secrets.GCP_ADC_JSON }}
-        run: |
-          printf '%s' "$GCP_ADC_JSON" > "$RUNNER_TEMP/gcp.json"
-          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
-          echo "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+      - name: Authenticate with GCP Service Account
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          create_credentials_file: true
+          export_environment_variables: true
+
       - uses: google-github-actions/setup-gcloud@v2
 
       - name: Configure Docker for Artifact Registry
