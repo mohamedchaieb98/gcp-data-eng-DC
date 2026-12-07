@@ -1,10 +1,31 @@
+
 {
   "name": "Customer Propagation Pipeline",
   "description": "Propagates changed customers from BigQuery core.customer to MongoDB and Pub/Sub",
   "parameters": [
-    { "name": "targetProject", "label": "Target GCP Project" },
-    { "name": "outputTopic", "label": "Output Pub/Sub Topic" },
-    { "name": "updatedSince", "label": "Updated Since (ISO-8601)", "isOptional": true },
-    { "name": "mongoUriSecretId", "label": "MongoDB URI Secret ID", "isOptional": true }
+    {
+      "name": "targetProject",
+      "label": "Target GCP Project",
+      "helpText": "Google Cloud project ID where the pipeline will execute.",
+      "isOptional": false
+    },
+    {
+      "name": "outputTopic",
+      "label": "Output Pub/Sub Topic",
+      "helpText": "Fully qualified Pub/Sub topic receiving propagated customer events.",
+      "isOptional": false
+    },
+    {
+      "name": "updatedSince",
+      "label": "Updated Since (ISO-8601)",
+      "helpText": "Optional ISO-8601 timestamp used to filter customers by their last update time.",
+      "isOptional": true
+    },
+    {
+      "name": "mongoUriSecretId",
+      "label": "MongoDB URI Secret ID",
+      "helpText": "Optional Secret Manager secret ID containing the MongoDB connection URI.",
+      "isOptional": true
+    }
   ]
 }

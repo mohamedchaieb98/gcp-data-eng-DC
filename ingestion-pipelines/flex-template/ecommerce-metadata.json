@@ -1,10 +1,31 @@
+
 {
   "name": "E-commerce Product Streaming Ingestion Pipeline",
   "description": "Streams Pub/Sub product events into BigQuery raw.ecommerce_product with DLQ routing",
   "parameters": [
-    { "name": "targetProject", "label": "Target GCP Project" },
-    { "name": "rawTable", "label": "Target Raw Table" },
-    { "name": "inputSubscription", "label": "Input Pub/Sub Subscription" },
-    { "name": "deadLetterTopic", "label": "Dead-Letter Pub/Sub Topic" }
+    {
+      "name": "targetProject",
+      "label": "Target GCP Project",
+      "helpText": "Google Cloud project ID where the pipeline will execute.",
+      "isOptional": false
+    },
+    {
+      "name": "rawTable",
+      "label": "Target Raw Table",
+      "helpText": "Fully qualified BigQuery destination table for e-commerce product events.",
+      "isOptional": false
+    },
+    {
+      "name": "inputSubscription",
+      "label": "Input Pub/Sub Subscription",
+      "helpText": "Fully qualified Pub/Sub subscription from which product events will be consumed.",
+      "isOptional": false
+    },
+    {
+      "name": "deadLetterTopic",
+      "label": "Dead-Letter Pub/Sub Topic",
+      "helpText": "Fully qualified Pub/Sub topic receiving events that cannot be processed successfully.",
+      "isOptional": false
+    }
   ]
 }

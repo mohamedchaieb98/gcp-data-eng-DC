@@ -29,6 +29,9 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+          cache-dependency-path: |
+            ingestion-pipelines/pom.xml
+            api-services/pom.xml
       - name: Run Maven tests
         working-directory: ingestion-pipelines
         run: mvn -B test
@@ -43,6 +46,9 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+          cache-dependency-path: |
+            ingestion-pipelines/pom.xml
+            api-services/pom.xml
       - name: Run Maven tests
         working-directory: api-services
         run: mvn -B test
@@ -55,6 +61,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: pip
+          cache-dependency-path: orchestration/requirements.txt
       - name: Install dependencies & run pytest
         run: |
           pip install -r orchestration/requirements.txt
@@ -169,6 +177,9 @@ jobs:
           distribution: temurin
           java-version: "17"
           cache: maven
+          cache-dependency-path: |
+            ingestion-pipelines/pom.xml
+            api-services/pom.xml
       - name: Authenticate with GCP Service Account
         uses: google-github-actions/auth@v2
         with:
@@ -205,12 +216,14 @@ jobs:
 
             local IMAGE="${REPOSITORY}:${NAME}-${SHA}"
 
-            docker build \
+            docker buildx build \
               -f flex-template/Dockerfile \
               --build-arg MAIN_CLASS="${MAIN_CLASS}" \
-              -t "${IMAGE}" .
-
-            docker push "${IMAGE}"
+              --tag "${IMAGE}" \
+              --cache-from "type=gha,scope=${NAME}" \
+              --cache-to "type=gha,scope=${NAME},mode=max" \
+              --push \
+              .
 
             gcloud dataflow flex-template build \
               "gs://${PROJECT_ID}-${ENVIRONMENT}-dp-dataflow/templates/${NAME}.json" \
