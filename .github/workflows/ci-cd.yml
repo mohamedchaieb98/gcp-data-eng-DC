@@ -57,8 +57,7 @@ jobs:
           python-version: "3.11"
       - name: Install dependencies & run pytest
         run: |
-          pip install -r orchestration/requirements.txt \
-            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-2.9.3/constraints-3.11.txt"
+          pip install -r orchestration/requirements.txt
           pytest orchestration/tests/ -v
 
   validate-terraform:
