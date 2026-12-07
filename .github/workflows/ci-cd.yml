@@ -102,7 +102,7 @@ jobs:
     name: Terraform Apply
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.GCP_PROJECT_ID != ''
     needs: validate-terraform
-    environment: ${{ env.DATA_PLATFORM_ENV }}
+    environment: ${{ inputs.env || 'dev' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
