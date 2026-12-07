@@ -181,57 +181,72 @@ jobs:
 
       - name: Configure Docker for Artifact Registry
         run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
-
-      - name: Build Flex Template JAR & Image
+          
+      - name: Build Flex Template JAR
         working-directory: ingestion-pipelines
+        run: mvn -B package -DskipTests
+
+      - name: Build and Push Dataflow Flex Template Images
+        working-directory: ingestion-pipelines
+        env:
+          PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+          REGION: ${{ env.GCP_REGION }}
+          ENVIRONMENT: ${{ env.DATA_PLATFORM_ENV }}
+          SHA: ${{ github.sha }}
         run: |
-          mvn -B package -DskipTests
-          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/data-platform-${{ env.DATA_PLATFORM_ENV }}/ingestion-pipelines:${{ github.sha }}"
-          docker build -f flex-template/Dockerfile -t "${IMAGE}" .
-          docker push "${IMAGE}"
+          set -euo pipefail
 
-          DF_BUCKET="${{ vars.GCP_PROJECT_ID }}-${{ env.DATA_PLATFORM_ENV }}-dp-dataflow"
-          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/catalog-ingestion.json" \
-            --image "${IMAGE}" \
-            --sdk-language JAVA \
-            --metadata-file flex-template/catalog-metadata.json \
-            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.product.CatalogIngestionPipeline
+          REPOSITORY="${REGION}-docker.pkg.dev/${PROJECT_ID}/data-platform-${ENVIRONMENT}/ingestion-pipelines"
 
-          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/pricing-ingestion.json" \
-            --image "${IMAGE}" \
-            --sdk-language JAVA \
-            --metadata-file flex-template/pricing-metadata.json \
-            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.product.PricingIngestionPipeline
+          build_and_push() {
+            local NAME="$1"
+            local MAIN_CLASS="$2"
+            local METADATA="$3"
 
-          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/ecommerce-streaming.json" \
-            --image "${IMAGE}" \
-            --sdk-language JAVA \
-            --metadata-file flex-template/ecommerce-metadata.json \
-            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.product.EcommerceEventStreamingPipeline
+            local IMAGE="${REPOSITORY}:${NAME}-${SHA}"
 
-          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/product-propagation.json" \
-            --image "${IMAGE}" \
-            --sdk-language JAVA \
-            --metadata-file flex-template/propagation-metadata.json \
-            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.propagation.ProductPropagationPipeline
+            docker build \
+              -f flex-template/Dockerfile \
+              --build-arg MAIN_CLASS="${MAIN_CLASS}" \
+              -t "${IMAGE}" .
 
-          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/crm-customer-ingestion.json" \
-            --image "${IMAGE}" \
-            --sdk-language JAVA \
-            --metadata-file flex-template/crm-customer-metadata.json \
-            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.customer.CrmCustomerIngestionPipeline
+            docker push "${IMAGE}"
 
-          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/ecommerce-customer-streaming.json" \
-            --image "${IMAGE}" \
-            --sdk-language JAVA \
-            --metadata-file flex-template/ecommerce-customer-metadata.json \
-            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.customer.EcommerceCustomerStreamingPipeline
+            gcloud dataflow flex-template build \
+              "gs://${PROJECT_ID}-${ENVIRONMENT}-dp-dataflow/templates/${NAME}.json" \
+              --image "${IMAGE}" \
+              --sdk-language JAVA \
+              --metadata-file "flex-template/${METADATA}"
+          }
 
-          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/customer-propagation.json" \
-            --image "${IMAGE}" \
-            --sdk-language JAVA \
-            --metadata-file flex-template/customer-propagation-metadata.json \
-            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.propagation.CustomerPropagationPipeline
+                    build_and_push "catalog-ingestion" \
+            "com.dataplatform.product.CatalogIngestionPipeline" \
+            "catalog-metadata.json"
+
+          build_and_push "pricing-ingestion" \
+            "com.dataplatform.product.PricingIngestionPipeline" \
+            "pricing-metadata.json"
+
+          build_and_push "ecommerce-streaming" \
+            "com.dataplatform.product.EcommerceEventStreamingPipeline" \
+            "ecommerce-metadata.json"
+
+          build_and_push "product-propagation" \
+            "com.dataplatform.propagation.ProductPropagationPipeline" \
+            "propagation-metadata.json"
+
+          build_and_push "crm-customer-ingestion" \
+            "com.dataplatform.customer.CrmCustomerIngestionPipeline" \
+            "crm-customer-metadata.json"
+
+          build_and_push "ecommerce-customer-streaming" \
+            "com.dataplatform.customer.EcommerceCustomerStreamingPipeline" \
+            "ecommerce-customer-metadata.json"
+
+          build_and_push "customer-propagation" \
+            "com.dataplatform.propagation.CustomerPropagationPipeline" \
+            "customer-propagation-metadata.json"
+
 
       - name: Build & Deploy Spring Boot API to Cloud Run
         working-directory: api-services
