@@ -1,13 +1,19 @@
 from pathlib import Path
+
+import pytest
 from airflow.models import DagBag
 
 DAGS_DIR = str(Path(__file__).resolve().parent.parent / "dags")
 
 
-def test_dags_load_without_errors():
-    dag_bag = DagBag(dag_folder=DAGS_DIR, include_examples=False)
+@pytest.fixture(scope="module")
+def dag_bag():
+    return DagBag(dag_folder=DAGS_DIR, include_examples=False)
+
+
+def test_dags_load_without_errors(dag_bag):
     assert dag_bag.import_errors == {}, f"DAG import errors: {dag_bag.import_errors}"
-    assert set(dag_bag.dag_ids) >= {
+    assert set(dag_bag.dags) >= {
         "catalog_product_daily",
         "catalog_product_weekly_full",
         "pricing_ingestion_dag",
@@ -18,16 +24,14 @@ def test_dags_load_without_errors():
     }
 
 
-def test_all_dags_have_catchup_disabled_and_retries():
-    dag_bag = DagBag(dag_folder=DAGS_DIR, include_examples=False)
+def test_all_dags_have_catchup_disabled_and_retries(dag_bag):
     for dag_id, dag in dag_bag.dags.items():
         assert dag.catchup is False, f"{dag_id} must set catchup=False"
         assert dag.default_args.get("retries", 0) >= 1, f"{dag_id} must configure retries"
 
 
-def test_catalog_daily_dependencies():
-    dag_bag = DagBag(dag_folder=DAGS_DIR, include_examples=False)
-    dag = dag_bag.get_dag("catalog_product_daily")
+def test_catalog_daily_dependencies(dag_bag):
+    dag = dag_bag.dags.get("catalog_product_daily")
     assert dag is not None
     expected_order = [
         ("wait_for_done_file", "ingest_catalog"),
