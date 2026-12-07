@@ -1,12 +1,43 @@
+
 {
   "name": "CRM Customer Ingestion Pipeline",
   "description": "Ingests CRM customer CSV.gz files validated against a .done manifest into BigQuery raw.crm_customer",
   "parameters": [
-    { "name": "targetProject", "label": "Target GCP Project" },
-    { "name": "rawTable", "label": "Target Raw Table" },
-    { "name": "inputDirectory", "label": "Input GCS Directory" },
-    { "name": "loadType", "label": "Load Type", "isOptional": true },
-    { "name": "archiveDirectory", "label": "Archive GCS Directory", "isOptional": true },
-    { "name": "errorDirectory", "label": "Error GCS Directory", "isOptional": true }
+    {
+      "name": "targetProject",
+      "label": "Target GCP Project",
+      "helpText": "Google Cloud project ID where the pipeline will execute.",
+      "isOptional": false
+    },
+    {
+      "name": "rawTable",
+      "label": "Target Raw Table",
+      "helpText": "Fully qualified BigQuery destination table for CRM customer records.",
+      "isOptional": false
+    },
+    {
+      "name": "inputDirectory",
+      "label": "Input GCS Directory",
+      "helpText": "Google Cloud Storage directory containing CRM CSV.gz files and their corresponding .done manifests.",
+      "isOptional": false
+    },
+    {
+      "name": "loadType",
+      "label": "Load Type",
+      "helpText": "Optional loading strategy used to process CRM customer records.",
+      "isOptional": true
+    },
+    {
+      "name": "archiveDirectory",
+      "label": "Archive GCS Directory",
+      "helpText": "Optional Google Cloud Storage directory where successfully processed files are archived.",
+      "isOptional": true
+    },
+    {
+      "name": "errorDirectory",
+      "label": "Error GCS Directory",
+      "helpText": "Optional Google Cloud Storage directory where files that fail processing are moved.",
+      "isOptional": true
+    }
   ]
 }
