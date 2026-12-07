@@ -76,9 +76,9 @@ jobs:
           terraform validate
 
   terraform-plan:
-    name: Terraform Plan (PR)
-    if: github.event_name == 'pull_request' && vars.GCP_PROJECT_ID != ''
-    needs: validate-terraform
+    name: Terraform Plan
+    if: vars.GCP_PROJECT_ID != ''
+    needs: [test-pipelines, test-api, test-dags, validate-terraform]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -92,17 +92,37 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
+          terraform_wrapper: false
       - name: Terraform Init & Plan
         working-directory: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}
         run: |
-          terraform init
-          terraform plan -var="project_id=${{ vars.GCP_PROJECT_ID }}" -no-color
+          terraform init -input=false
+          terraform plan -input=false -no-color -out=tfplan -var="project_id=${{ vars.GCP_PROJECT_ID }}"
+      - name: Show the plan in the job summary
+        working-directory: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}
+        run: |
+          {
+            echo '### Terraform plan'
+            echo '```'
+            terraform show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Save the plan for the apply job
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tfplan-${{ env.DATA_PLATFORM_ENV }}
+          path: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}/tfplan
+          retention-days: 1
 
   terraform-apply:
-    name: Terraform Apply
+    name: Terraform Apply (manual approval)
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.GCP_PROJECT_ID != ''
-    needs: validate-terraform
+    needs: terraform-plan
     environment: ${{ inputs.env || 'dev' }}
+    concurrency:
+      group: terraform-apply-${{ inputs.env || 'dev' }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -116,11 +136,17 @@ jobs:
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: "1.9.8"
-      - name: Terraform Init & Apply
+          terraform_wrapper: false
+      - name: Download the reviewed plan
+        uses: actions/download-artifact@v4
+        with:
+          name: tfplan-${{ env.DATA_PLATFORM_ENV }}
+          path: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}
+      - name: Terraform Init & Apply the saved plan
         working-directory: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}
         run: |
-          terraform init
-          terraform apply -auto-approve -var="project_id=${{ vars.GCP_PROJECT_ID }}" -no-color
+          terraform init -input=false
+          terraform apply -input=false tfplan
 
   build-and-deploy:
     name: Package & Deploy Applications
