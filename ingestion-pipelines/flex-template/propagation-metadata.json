@@ -1,0 +1,10 @@
+{
+  "name": "Product Propagation Pipeline",
+  "description": "Propagates changed products from BigQuery datamart.product_catalog to MongoDB and Pub/Sub",
+  "parameters": [
+    { "name": "targetProject", "label": "Target GCP Project" },
+    { "name": "outputTopic", "label": "Output Pub/Sub Topic" },
+    { "name": "updatedSince", "label": "Updated Since (ISO-8601)", "isOptional": true },
+    { "name": "mongoUriSecretId", "label": "MongoDB URI Secret ID", "isOptional": true }
+  ]
+}

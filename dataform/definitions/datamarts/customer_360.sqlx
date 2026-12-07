@@ -1,0 +1,29 @@
+config {
+  type: "table",
+  schema: "datamart",
+  tags: ["customer", "crm", "ecommerce_customer", "datamart"],
+  description: "Analytics-ready customer view with masked PII (email, phone, address) for BI and AI.",
+  bigquery: {
+    clusterBy: ["account_status", "customer_id"]
+  },
+  assertions: {
+    uniqueKey: ["customer_id"],
+    nonNull: ["customer_id", "email_hash"]
+  }
+}
+
+SELECT
+  customer_id,
+  first_name,
+  last_name,
+  ${helpers.maskEmail("email")} AS email_masked,
+  TO_HEX(SHA256(email)) AS email_hash,
+  ${helpers.maskPhone("phone")} AS phone_masked,
+  CASE WHEN address IS NULL THEN NULL ELSE 'REDACTED' END AS address_masked,
+  web_account_id,
+  account_created_at,
+  account_status,
+  web_preferences,
+  is_active,
+  updated_at
+FROM ${ref("customer")}

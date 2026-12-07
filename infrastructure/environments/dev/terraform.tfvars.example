@@ -1,0 +1,8 @@
+project_id            = "your-gcp-project-id"
+region                = "europe-west1"
+bq_location           = "EU"
+env                   = "dev"
+bucket_prefix         = ""
+billing_account       = ""
+monthly_budget_amount = "50"
+alert_email           = ""

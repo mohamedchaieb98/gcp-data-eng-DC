@@ -1,0 +1,16 @@
+config {
+  type: "assertion",
+  schema: "ops",
+  tags: ["ecommerce", "assertions"],
+  description: "Detect e-commerce events whose EAN does not match any official catalog product."
+}
+
+SELECT DISTINCT
+  e.event_id,
+  e.ean,
+  e.web_product_id,
+  e.event_timestamp
+FROM ${ref("ecommerce_product")} e
+LEFT JOIN ${ref("product")} p
+  ON TRIM(e.ean) = p.ean
+WHERE p.product_id IS NULL

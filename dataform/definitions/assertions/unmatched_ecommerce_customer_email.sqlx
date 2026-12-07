@@ -1,0 +1,16 @@
+config {
+  type: "assertion",
+  schema: "ops",
+  tags: ["customer", "ecommerce_customer", "assertions"],
+  description: "Detect e-commerce customer events whose normalized email does not match any CRM customer."
+}
+
+SELECT DISTINCT
+  e.event_id,
+  LOWER(TRIM(e.email)) AS normalized_email,
+  e.web_account_id,
+  e.event_timestamp
+FROM ${ref("ecommerce_customer")} e
+LEFT JOIN ${ref("customer")} c
+  ON LOWER(TRIM(e.email)) = c.email
+WHERE c.customer_id IS NULL

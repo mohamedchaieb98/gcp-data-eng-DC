@@ -1,0 +1,51 @@
+config {
+  type: "table",
+  schema: "datamart",
+  tags: ["catalog", "pricing", "ecommerce", "datamart"],
+  description: "Business-ready product catalog combining Core Product attributes with today's valid price.",
+  bigquery: {
+    clusterBy: ["brand", "category", "product_id"]
+  },
+  assertions: {
+    uniqueKey: ["product_id"],
+    nonNull: ["product_id", "ean", "name"]
+  }
+}
+
+WITH current_price AS (
+  SELECT
+    product_id,
+    price AS current_price,
+    currency,
+    valid_from AS price_valid_from,
+    updated_at AS price_updated_at
+  FROM ${ref("product_price")}
+  WHERE valid_from <= CURRENT_DATE()
+    AND (valid_to IS NULL OR valid_to >= CURRENT_DATE())
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY product_id
+    ORDER BY valid_from DESC, updated_at DESC
+  ) = 1
+)
+
+SELECT
+  p.product_id,
+  p.ean,
+  p.name,
+  p.brand,
+  p.category,
+  p.specifications,
+  cp.current_price,
+  cp.currency,
+  cp.price_valid_from,
+  p.availability,
+  p.promotion_flag,
+  p.web_description,
+  p.is_active,
+  GREATEST(
+    p.updated_at,
+    COALESCE(cp.price_updated_at, TIMESTAMP('1970-01-01'))
+  ) AS updated_at
+FROM ${ref("product")} p
+LEFT JOIN current_price cp
+  ON p.product_id = cp.product_id

@@ -1,0 +1,217 @@
+name: Data Platform CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Target environment
+        required: true
+        default: dev
+        type: choice
+        options: [dev, preprod, prod]
+
+env:
+  GCP_REGION: europe-west1
+  DATA_PLATFORM_ENV: ${{ inputs.env || 'dev' }}
+
+jobs:
+  test-pipelines:
+    name: Test Java Beam Pipelines
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Run Maven tests
+        working-directory: ingestion-pipelines
+        run: mvn -B test
+
+  test-api:
+    name: Test Spring Boot API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Run Maven tests
+        working-directory: api-services
+        run: mvn -B test
+
+  test-dags:
+    name: Test Airflow DAGs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies & run pytest
+        run: |
+          pip install -r orchestration/requirements.txt
+          pytest orchestration/tests/ -v
+
+  validate-terraform:
+    name: Validate Terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Format & Validate
+        working-directory: infrastructure/environments/dev
+        run: |
+          terraform fmt -check -recursive ../..
+          terraform init -backend=false
+          terraform validate
+
+  terraform-plan:
+    name: Terraform Plan (PR)
+    if: github.event_name == 'pull_request' && vars.GCP_PROJECT_ID != ''
+    needs: validate-terraform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure GCP credentials
+        env:
+          GCP_ADC_JSON: ${{ secrets.GCP_ADC_JSON }}
+        run: |
+          printf '%s' "$GCP_ADC_JSON" > "$RUNNER_TEMP/gcp.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+          echo "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Terraform Init & Plan
+        working-directory: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}
+        run: |
+          terraform init
+          terraform plan -var="project_id=${{ vars.GCP_PROJECT_ID }}" -no-color
+
+  terraform-apply:
+    name: Terraform Apply
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.GCP_PROJECT_ID != ''
+    needs: validate-terraform
+    environment: ${{ env.DATA_PLATFORM_ENV }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure GCP credentials
+        env:
+          GCP_ADC_JSON: ${{ secrets.GCP_ADC_JSON }}
+        run: |
+          printf '%s' "$GCP_ADC_JSON" > "$RUNNER_TEMP/gcp.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+          echo "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+      - name: Terraform Init & Apply
+        working-directory: infrastructure/environments/${{ env.DATA_PLATFORM_ENV }}
+        run: |
+          terraform init
+          terraform apply -auto-approve -var="project_id=${{ vars.GCP_PROJECT_ID }}" -no-color
+
+  build-and-deploy:
+    name: Package & Deploy Applications
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && vars.GCP_PROJECT_ID != ''
+    needs: [test-pipelines, test-api, test-dags, terraform-apply]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+      - name: Configure GCP credentials
+        env:
+          GCP_ADC_JSON: ${{ secrets.GCP_ADC_JSON }}
+        run: |
+          printf '%s' "$GCP_ADC_JSON" > "$RUNNER_TEMP/gcp.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+          echo "CLOUDSDK_AUTH_CREDENTIAL_FILE_OVERRIDE=$RUNNER_TEMP/gcp.json" >> "$GITHUB_ENV"
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build Flex Template JAR & Image
+        working-directory: ingestion-pipelines
+        run: |
+          mvn -B package -DskipTests
+          IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/data-platform-${{ env.DATA_PLATFORM_ENV }}/ingestion-pipelines:${{ github.sha }}"
+          docker build -f flex-template/Dockerfile -t "${IMAGE}" .
+          docker push "${IMAGE}"
+
+          DF_BUCKET="${{ vars.GCP_PROJECT_ID }}-${{ env.DATA_PLATFORM_ENV }}-dp-dataflow"
+          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/catalog-ingestion.json" \
+            --image "${IMAGE}" \
+            --sdk-language JAVA \
+            --metadata-file flex-template/catalog-metadata.json \
+            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.product.CatalogIngestionPipeline
+
+          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/pricing-ingestion.json" \
+            --image "${IMAGE}" \
+            --sdk-language JAVA \
+            --metadata-file flex-template/pricing-metadata.json \
+            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.product.PricingIngestionPipeline
+
+          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/ecommerce-streaming.json" \
+            --image "${IMAGE}" \
+            --sdk-language JAVA \
+            --metadata-file flex-template/ecommerce-metadata.json \
+            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.product.EcommerceEventStreamingPipeline
+
+          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/product-propagation.json" \
+            --image "${IMAGE}" \
+            --sdk-language JAVA \
+            --metadata-file flex-template/propagation-metadata.json \
+            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.propagation.ProductPropagationPipeline
+
+          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/crm-customer-ingestion.json" \
+            --image "${IMAGE}" \
+            --sdk-language JAVA \
+            --metadata-file flex-template/crm-customer-metadata.json \
+            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.customer.CrmCustomerIngestionPipeline
+
+          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/ecommerce-customer-streaming.json" \
+            --image "${IMAGE}" \
+            --sdk-language JAVA \
+            --metadata-file flex-template/ecommerce-customer-metadata.json \
+            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.customer.EcommerceCustomerStreamingPipeline
+
+          gcloud dataflow flex-template build "gs://${DF_BUCKET}/templates/customer-propagation.json" \
+            --image "${IMAGE}" \
+            --sdk-language JAVA \
+            --metadata-file flex-template/customer-propagation-metadata.json \
+            --env FLEX_TEMPLATE_JAVA_MAIN_CLASS=com.dataplatform.propagation.CustomerPropagationPipeline
+
+      - name: Build & Deploy Spring Boot API to Cloud Run
+        working-directory: api-services
+        run: |
+          API_IMAGE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/data-platform-${{ env.DATA_PLATFORM_ENV }}/product-api:${{ github.sha }}"
+          docker build -t "${API_IMAGE}" .
+          docker push "${API_IMAGE}"
+          gcloud run deploy "product-api-${{ env.DATA_PLATFORM_ENV }}" \
+            --image "${API_IMAGE}" \
+            --region "${{ env.GCP_REGION }}" \
+            --platform managed \
+            --no-allow-unauthenticated \
+            --service-account "sa-api-run-${{ env.DATA_PLATFORM_ENV }}@${{ vars.GCP_PROJECT_ID }}.iam.gserviceaccount.com" \
+            --set-secrets "MONGODB_URI=mongodb-uri-${{ env.DATA_PLATFORM_ENV }}:latest" \
+            --max-instances 5
+
+      - name: Sync Airflow DAGs to Composer (if configured)
+        if: vars.COMPOSER_DAGS_BUCKET != ''
+        run: gsutil -m rsync -d -r orchestration/dags/ "${{ vars.COMPOSER_DAGS_BUCKET }}/dags/"

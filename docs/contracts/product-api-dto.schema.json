@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Product API Response DTO",
+  "description": "Response schema for GET /v1/products/{productId} and GET /v1/products?ean=...",
+  "type": "object",
+  "required": ["product_id", "ean", "name", "brand", "is_active"],
+  "properties": {
+    "product_id": { "type": "string" },
+    "ean": { "type": "string", "pattern": "^[0-9]{13}$" },
+    "name": { "type": "string" },
+    "brand": { "type": "string" },
+    "category": { "type": ["string", "null"] },
+    "specifications": { "type": ["object", "null"] },
+    "current_price": { "type": ["number", "null"] },
+    "currency": { "type": ["string", "null"] },
+    "availability": { "type": ["string", "null"] },
+    "is_active": { "type": "boolean" },
+    "updated_at": { "type": ["string", "null"], "format": "date-time" }
+  },
+  "additionalProperties": false
+}

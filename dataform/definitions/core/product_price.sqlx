@@ -1,0 +1,33 @@
+config {
+  type: "incremental",
+  schema: "core",
+  uniqueKey: ["product_id", "valid_from"],
+  tags: ["pricing", "core"],
+  description: "Canonical product price history owned exclusively by the Pricing system.",
+  bigquery: {
+    partitionBy: "valid_from",
+    clusterBy: ["product_id"]
+  },
+  assertions: {
+    uniqueKey: ["product_id", "valid_from"],
+    nonNull: ["product_id", "price", "currency", "valid_from"],
+    rowConditions: [
+      "price > 0",
+      "currency IN ('EUR', 'USD', 'GBP')"
+    ]
+  }
+}
+
+SELECT
+  product_id,
+  price,
+  UPPER(TRIM(currency)) AS currency,
+  valid_from,
+  valid_to,
+  CURRENT_TIMESTAMP() AS updated_at
+FROM ${ref("pricing_price")}
+${when(incremental(), `WHERE ingestion_ts >= (SELECT COALESCE(MAX(updated_at), TIMESTAMP('1970-01-01')) FROM ${self()})`)}
+QUALIFY ROW_NUMBER() OVER (
+  PARTITION BY product_id, valid_from
+  ORDER BY ingestion_ts DESC
+) = 1

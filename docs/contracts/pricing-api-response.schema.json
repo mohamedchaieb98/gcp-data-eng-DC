@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pricing API Paginated Response",
+  "description": "Response payload from GET /prices?updated_since=...&page=...&page_size=...",
+  "type": "object",
+  "required": ["page", "page_size", "total_pages", "items"],
+  "properties": {
+    "page": { "type": "integer", "minimum": 1 },
+    "page_size": { "type": "integer", "minimum": 1 },
+    "total_pages": { "type": "integer", "minimum": 0 },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["product_id", "price", "currency", "valid_from"],
+        "properties": {
+          "product_id": { "type": "string", "pattern": "^PRD-[0-9]{6,}$" },
+          "price": { "type": "number", "exclusiveMinimum": 0 },
+          "currency": { "type": "string", "enum": ["EUR", "USD", "GBP"] },
+          "valid_from": { "type": "string", "format": "date" },
+          "valid_to": { "type": ["string", "null"], "format": "date" }
+        },
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Pricing API Ingestion Pipeline",
+  "description": "Pulls paginated prices from the Pricing REST API into BigQuery raw.pricing_price",
+  "parameters": [
+    { "name": "targetProject", "label": "Target GCP Project" },
+    { "name": "rawTable", "label": "Target Raw Table" },
+    { "name": "apiBaseUrl", "label": "Pricing API URL" },
+    { "name": "apiKeySecretId", "label": "Secret Manager Secret ID", "isOptional": true },
+    { "name": "updatedSince", "label": "Updated Since (ISO-8601)", "isOptional": true },
+    { "name": "pageSize", "label": "Page Size", "isOptional": true }
+  ]
+}

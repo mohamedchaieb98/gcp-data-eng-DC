@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Product Updated Propagation Event",
+  "description": "Output event published to product-updated-events after core merge",
+  "type": "object",
+  "required": ["event_id", "event_type", "event_version", "event_timestamp", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": { "type": "string", "const": "PRODUCT_UPDATED" },
+    "event_version": { "type": "string", "const": "1.0" },
+    "event_timestamp": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": ["product_id", "ean", "name", "brand", "is_active"],
+      "properties": {
+        "product_id": { "type": "string" },
+        "ean": { "type": "string", "pattern": "^[0-9]{13}$" },
+        "name": { "type": "string" },
+        "brand": { "type": "string" },
+        "category": { "type": ["string", "null"] },
+        "specifications": { "type": ["object", "null"] },
+        "current_price": { "type": ["number", "null"] },
+        "currency": { "type": ["string", "null"] },
+        "availability": { "type": ["string", "null"] },
+        "is_active": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Catalog Product CSV Row",
+  "description": "Schema for one row of the PIM Product Catalog CSV export",
+  "type": "object",
+  "required": ["product_id", "ean", "name", "brand", "category", "is_active", "updated_at"],
+  "properties": {
+    "product_id": {
+      "type": "string",
+      "pattern": "^PRD-[0-9]{6,}$"
+    },
+    "ean": {
+      "type": "string",
+      "pattern": "^[0-9]{13}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "brand": {
+      "type": "string",
+      "minLength": 1
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "specifications": {
+      "type": ["string", "null"]
+    },
+    "is_active": {
+      "type": "boolean"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": true
+}

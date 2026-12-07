@@ -1,0 +1,16 @@
+config {
+  type: "assertion",
+  schema: "ops",
+  tags: ["pricing", "assertions"],
+  description: "Detect prices referencing a product_id that does not exist in core.product."
+}
+
+SELECT DISTINCT
+  pr.product_id,
+  pr.valid_from,
+  pr.price,
+  pr.currency
+FROM ${ref("product_price")} pr
+LEFT JOIN ${ref("product")} p
+  ON pr.product_id = p.product_id
+WHERE p.product_id IS NULL

@@ -1,0 +1,12 @@
+{
+  "name": "CRM Customer Ingestion Pipeline",
+  "description": "Ingests CRM customer CSV.gz files validated against a .done manifest into BigQuery raw.crm_customer",
+  "parameters": [
+    { "name": "targetProject", "label": "Target GCP Project" },
+    { "name": "rawTable", "label": "Target Raw Table" },
+    { "name": "inputDirectory", "label": "Input GCS Directory" },
+    { "name": "loadType", "label": "Load Type", "isOptional": true },
+    { "name": "archiveDirectory", "label": "Archive GCS Directory", "isOptional": true },
+    { "name": "errorDirectory", "label": "Error GCS Directory", "isOptional": true }
+  ]
+}

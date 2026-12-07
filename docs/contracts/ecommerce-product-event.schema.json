@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "E-commerce Product Pub/Sub Event",
+  "description": "Input event published by the e-commerce platform to ecommerce-product-events",
+  "type": "object",
+  "required": ["event_id", "event_type", "event_version", "event_timestamp", "source", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": ["PRODUCT_AVAILABILITY_CHANGED", "PRODUCT_PROMOTION_CHANGED"]
+    },
+    "event_version": { "type": "string", "const": "1.0" },
+    "event_timestamp": { "type": "string", "format": "date-time" },
+    "source": { "type": "string", "const": "ecommerce" },
+    "payload": {
+      "type": "object",
+      "required": ["web_product_id", "ean", "availability"],
+      "properties": {
+        "web_product_id": { "type": "string", "minLength": 1 },
+        "ean": { "type": "string", "pattern": "^[0-9]{13}$" },
+        "availability": {
+          "type": "string",
+          "enum": ["IN_STOCK", "OUT_OF_STOCK", "PREORDER"]
+        },
+        "promotion_flag": { "type": "boolean" },
+        "web_description": { "type": ["string", "null"] }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

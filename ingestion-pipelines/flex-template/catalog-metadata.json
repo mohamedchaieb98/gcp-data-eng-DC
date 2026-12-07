@@ -1,0 +1,39 @@
+{
+  "name": "Catalog Product Ingestion Pipeline",
+  "description": "Ingests catalog CSV.gz files validated against a .done manifest into BigQuery raw.catalog_product",
+  "parameters": [
+    {
+      "name": "targetProject",
+      "label": "Target GCP Project",
+      "helpText": "Project ID hosting BigQuery raw and ops datasets"
+    },
+    {
+      "name": "rawTable",
+      "label": "Target Raw Table",
+      "helpText": "BigQuery table in dataset.table format (e.g. raw.catalog_product)"
+    },
+    {
+      "name": "inputDirectory",
+      "label": "Input GCS Directory",
+      "helpText": "GCS prefix containing CSV.gz parts and .done manifest"
+    },
+    {
+      "name": "loadType",
+      "label": "Load Type",
+      "helpText": "delta or full",
+      "isOptional": true
+    },
+    {
+      "name": "archiveDirectory",
+      "label": "Archive GCS Directory",
+      "helpText": "Destination prefix for successfully processed files",
+      "isOptional": true
+    },
+    {
+      "name": "errorDirectory",
+      "label": "Error GCS Directory",
+      "helpText": "Destination prefix for failed deliveries",
+      "isOptional": true
+    }
+  ]
+}

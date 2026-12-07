@@ -1,0 +1,10 @@
+defaultProject: data-platform-dev
+defaultLocation: EU
+defaultDataset: core
+defaultAssertionDataset: ops
+dataformCoreVersion: 3.0.0
+vars:
+  rawDataset: raw
+  coreDataset: core
+  datamartDataset: datamart
+  opsDataset: ops

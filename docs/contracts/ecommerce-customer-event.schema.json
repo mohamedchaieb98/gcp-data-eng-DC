@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "E-commerce Customer Pub/Sub Event",
+  "description": "Input event published by the e-commerce site or transactional API to ecommerce-customer-events",
+  "type": "object",
+  "required": ["event_id", "event_type", "event_version", "event_timestamp", "source", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": {
+      "type": "string",
+      "enum": ["CUSTOMER_ACCOUNT_CREATED", "CUSTOMER_ACCOUNT_UPDATED"]
+    },
+    "event_version": { "type": "string", "const": "1.0" },
+    "event_timestamp": { "type": "string", "format": "date-time" },
+    "source": { "type": "string", "enum": ["ecommerce", "customer-api"] },
+    "payload": {
+      "type": "object",
+      "required": ["web_account_id", "email", "account_status"],
+      "properties": {
+        "web_account_id": { "type": "string", "minLength": 1 },
+        "email": { "type": "string", "format": "email" },
+        "account_created_at": { "type": ["string", "null"], "format": "date-time" },
+        "account_status": {
+          "type": "string",
+          "enum": ["ACTIVE", "SUSPENDED", "CLOSED"]
+        },
+        "web_preferences": { "type": ["object", "null"] }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

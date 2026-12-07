@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Customer Updated Propagation Event",
+  "description": "Output event published to customer-updated-events after core merge",
+  "type": "object",
+  "required": ["event_id", "event_type", "event_version", "event_timestamp", "payload"],
+  "properties": {
+    "event_id": { "type": "string", "minLength": 1 },
+    "event_type": { "type": "string", "const": "CUSTOMER_UPDATED" },
+    "event_version": { "type": "string", "const": "1.0" },
+    "event_timestamp": { "type": "string", "format": "date-time" },
+    "payload": {
+      "type": "object",
+      "required": ["customer_id", "email", "first_name", "last_name", "is_active"],
+      "properties": {
+        "customer_id": { "type": "string" },
+        "first_name": { "type": "string" },
+        "last_name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": ["string", "null"] },
+        "address": { "type": ["string", "null"] },
+        "web_account_id": { "type": ["string", "null"] },
+        "account_status": { "type": ["string", "null"] },
+        "web_preferences": { "type": ["object", "null"] },
+        "is_active": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

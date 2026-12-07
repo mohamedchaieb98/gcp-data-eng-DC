@@ -1,0 +1,160 @@
+config {
+  type: "incremental",
+  schema: "core",
+  uniqueKey: ["product_id"],
+  tags: ["catalog", "ecommerce", "core"],
+  description: "Single source of truth for Product, merging PIM catalog identity/specs with e-commerce availability matched via EAN.",
+  bigquery: {
+    partitionBy: "DATE(updated_at)",
+    clusterBy: ["product_id", "ean"]
+  },
+  assertions: {
+    uniqueKey: ["product_id"],
+    nonNull: ["product_id", "ean", "name", "brand"],
+    rowConditions: [
+      "LENGTH(ean) = 13",
+      "REGEXP_CONTAINS(product_id, r'^PRD-[0-9]{6,}$')"
+    ]
+  }
+}
+
+WITH latest_catalog AS (
+  SELECT
+    product_id,
+    ${helpers.normalizeEan("ean")} AS ean,
+    ${helpers.trimOrNull("name")} AS name,
+    ${helpers.trimOrNull("brand")} AS brand,
+    ${helpers.trimOrNull("category")} AS category,
+    specifications,
+    is_active,
+    source_updated_at,
+    load_type,
+    ingestion_ts
+  FROM ${ref("catalog_product")}
+  ${when(incremental(), `WHERE ingestion_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 DAY)`)}
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY product_id
+    ORDER BY ingestion_ts DESC, source_updated_at DESC
+  ) = 1
+),
+
+dedup_ecommerce AS (
+  SELECT
+    event_id,
+    ${helpers.normalizeEan("ean")} AS ean,
+    web_product_id,
+    availability,
+    promotion_flag,
+    web_description,
+    event_timestamp,
+    ingestion_ts
+  FROM ${ref("ecommerce_product")}
+  ${when(incremental(), `WHERE ingestion_ts >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 2 DAY)`)}
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY event_id
+    ORDER BY ingestion_ts DESC
+  ) = 1
+),
+
+latest_ecommerce AS (
+  SELECT
+    ean,
+    web_product_id,
+    availability,
+    promotion_flag,
+    web_description,
+    event_timestamp AS ecommerce_updated_at
+  FROM dedup_ecommerce
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY ean
+    ORDER BY event_timestamp DESC, ingestion_ts DESC
+  ) = 1
+),
+
+${when(incremental(), `
+existing_core AS (
+  SELECT * FROM ${self()}
+),
+`)}
+
+merged AS (
+  SELECT
+    COALESCE(c.product_id${when(incremental(), `, existing.product_id`)}) AS product_id,
+    COALESCE(c.ean${when(incremental(), `, existing.ean`)}) AS ean,
+    COALESCE(c.name${when(incremental(), `, existing.name`)}) AS name,
+    COALESCE(c.brand${when(incremental(), `, existing.brand`)}) AS brand,
+    COALESCE(c.category${when(incremental(), `, existing.category`)}) AS category,
+    COALESCE(c.specifications${when(incremental(), `, existing.specifications`)}) AS specifications,
+    COALESCE(c.is_active${when(incremental(), `, existing.is_active`)}) AS is_active,
+    COALESCE(c.source_updated_at${when(incremental(), `, existing.source_updated_at`)}) AS source_updated_at,
+    -- E-commerce owns availability, promotion_flag, web_description; reject stale out-of-order events
+    CASE
+      WHEN e.ecommerce_updated_at IS NOT NULL
+        ${when(incremental(), `AND (existing.ecommerce_updated_at IS NULL OR e.ecommerce_updated_at > existing.ecommerce_updated_at)`)}
+      THEN e.web_product_id
+      ${when(incremental(), `ELSE existing.web_product_id`, `ELSE NULL`)}
+    END AS web_product_id,
+    CASE
+      WHEN e.ecommerce_updated_at IS NOT NULL
+        ${when(incremental(), `AND (existing.ecommerce_updated_at IS NULL OR e.ecommerce_updated_at > existing.ecommerce_updated_at)`)}
+      THEN e.availability
+      ${when(incremental(), `ELSE existing.availability`, `ELSE NULL`)}
+    END AS availability,
+    CASE
+      WHEN e.ecommerce_updated_at IS NOT NULL
+        ${when(incremental(), `AND (existing.ecommerce_updated_at IS NULL OR e.ecommerce_updated_at > existing.ecommerce_updated_at)`)}
+      THEN e.promotion_flag
+      ${when(incremental(), `ELSE existing.promotion_flag`, `ELSE FALSE`)}
+    END AS promotion_flag,
+    CASE
+      WHEN e.ecommerce_updated_at IS NOT NULL
+        ${when(incremental(), `AND (existing.ecommerce_updated_at IS NULL OR e.ecommerce_updated_at > existing.ecommerce_updated_at)`)}
+      THEN e.web_description
+      ${when(incremental(), `ELSE existing.web_description`, `ELSE NULL`)}
+    END AS web_description,
+    CASE
+      WHEN e.ecommerce_updated_at IS NOT NULL
+        ${when(incremental(), `AND (existing.ecommerce_updated_at IS NULL OR e.ecommerce_updated_at > existing.ecommerce_updated_at)`)}
+      THEN e.ecommerce_updated_at
+      ${when(incremental(), `ELSE existing.ecommerce_updated_at`, `ELSE NULL`)}
+    END AS ecommerce_updated_at,
+    CURRENT_TIMESTAMP() AS updated_at
+  FROM latest_catalog c
+  ${when(incremental(), `
+  FULL OUTER JOIN existing_core existing
+    ON c.product_id = existing.product_id
+  `)}
+  LEFT JOIN latest_ecommerce e
+    ON COALESCE(c.ean${when(incremental(), `, existing.ean`)}) = e.ean
+  WHERE COALESCE(c.product_id${when(incremental(), `, existing.product_id`)}) IS NOT NULL
+    AND (c.product_id IS NOT NULL OR e.ean IS NOT NULL)
+)
+
+SELECT * FROM merged
+
+post_operations {
+  -- Soft-delete products missing from the latest weekly full catalog load
+  DECLARE latest_load_type STRING;
+  DECLARE latest_full_ts TIMESTAMP;
+
+  SET (latest_load_type, latest_full_ts) = (
+    SELECT AS STRUCT load_type, MAX(ingestion_ts)
+    FROM ${ref("catalog_product")}
+    WHERE ingestion_ts = (SELECT MAX(ingestion_ts) FROM ${ref("catalog_product")})
+    GROUP BY load_type
+    LIMIT 1
+  );
+
+  IF latest_load_type = 'full' THEN
+    UPDATE ${self()}
+    SET is_active = FALSE,
+        updated_at = CURRENT_TIMESTAMP()
+    WHERE is_active = TRUE
+      AND product_id NOT IN (
+        SELECT DISTINCT product_id
+        FROM ${ref("catalog_product")}
+        WHERE load_type = 'full'
+          AND ingestion_ts >= TIMESTAMP_SUB(latest_full_ts, INTERVAL 1 HOUR)
+      );
+  END IF;
+}

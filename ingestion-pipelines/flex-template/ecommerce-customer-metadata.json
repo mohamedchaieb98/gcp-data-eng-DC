@@ -1,0 +1,10 @@
+{
+  "name": "E-commerce Customer Streaming Ingestion Pipeline",
+  "description": "Streams Pub/Sub customer events into BigQuery raw.ecommerce_customer with DLQ routing",
+  "parameters": [
+    { "name": "targetProject", "label": "Target GCP Project" },
+    { "name": "rawTable", "label": "Target Raw Table" },
+    { "name": "inputSubscription", "label": "Input Pub/Sub Subscription" },
+    { "name": "deadLetterTopic", "label": "Dead-Letter Pub/Sub Topic" }
+  ]
+}

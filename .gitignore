@@ -1,0 +1,46 @@
+# Terraform
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+.terraform.lock.hcl.bak
+
+# Java / Maven
+target/
+*.class
+*.jar
+dependency-reduced-pom.xml
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.iml
+
+# Python (Airflow DAG tests, scripts)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Node (Dataform CLI)
+node_modules/
+.df-credentials.json
+
+# Secrets and local files - never commit
+*.json.key
+service-account*.json
+.env
+.env.*
+!.env.example
+
+# Generated sample data (big files)
+sample-data/**/*.csv.gz
+sample-data/**/generated/
+
+# OS
+.DS_Store
+Thumbs.db

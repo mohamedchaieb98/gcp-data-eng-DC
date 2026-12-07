@@ -1,0 +1,13 @@
+{
+  "recommendations": [
+    "vscjava.vscode-java-pack",
+    "vmware.vscode-boot-dev-pack",
+    "hashicorp.terraform",
+    "googlecloudtools.cloudcode",
+    "ms-python.python",
+    "dataform.vscode-dataform-tools",
+    "redhat.vscode-yaml",
+    "bierner.markdown-mermaid",
+    "editorconfig.editorconfig"
+  ]
+}

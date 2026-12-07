@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Customer API Response DTO",
+  "description": "Response schema for GET /v1/customers/{customerId} and GET /v1/customers?email=...",
+  "type": "object",
+  "required": ["customer_id", "email", "first_name", "last_name", "is_active"],
+  "properties": {
+    "customer_id": { "type": "string" },
+    "first_name": { "type": "string" },
+    "last_name": { "type": "string" },
+    "email": { "type": "string", "format": "email" },
+    "phone": { "type": ["string", "null"] },
+    "address": { "type": ["string", "null"] },
+    "web_account_id": { "type": ["string", "null"] },
+    "account_created_at": { "type": ["string", "null"], "format": "date-time" },
+    "account_status": { "type": ["string", "null"] },
+    "web_preferences": { "type": ["object", "null"] },
+    "is_active": { "type": "boolean" },
+    "updated_at": { "type": ["string", "null"], "format": "date-time" }
+  },
+  "additionalProperties": false
+}
