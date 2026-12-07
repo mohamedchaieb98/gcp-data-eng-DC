@@ -29,19 +29,6 @@ resource "google_project_service" "enabled_apis" {
   disable_on_destroy = false
 }
 
-# Terraform remote state bucket (uncomment backend "gcs" in versions.tf after first apply)
-resource "google_storage_bucket" "tfstate" {
-  name                        = "${var.project_id}-tfstate"
-  location                    = var.region
-  uniform_bucket_level_access = true
-  public_access_prevention    = "enforced"
-
-  versioning {
-    enabled = true
-  }
-
-  depends_on = [google_project_service.enabled_apis]
-}
 
 # Artifact Registry repository for Dataflow Flex Templates & Cloud Run API images
 resource "google_artifact_registry_repository" "data_platform" {
